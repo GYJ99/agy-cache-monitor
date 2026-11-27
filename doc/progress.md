@@ -15,6 +15,12 @@
 - **v0.3.0**：
   - 扩展支持 **Antigravity、Codex、Claude Code、Grok、Devin、Qoder CN、Pi、OpenCode、OMP** 9 大智能体，增量热扫描 50 个最近会话约 21ms。
   - 新增每轮输出速度（`t/s`）与会话平均速度统计，逐轮明细表增加「速度」列，状态栏同步展示智能体前缀与实时速度。
+- **v0.3.1**：
+  - 修复切换 Orca 项目/工作区后无法自动跟随的问题：
+    - 增强 [`orca-context.ts`](../orca-plugin/src/orca-context.ts) 的 `workspaceId` 多格式兼容解析（剥离 host 前缀、精确/路径尾段/`displayName` 匹配与 `lastVisitedAtByWorktreeId` 兜底），当前活动标签页为终端/编辑器时自动回退到同项目最近活跃的智能体会话标签页。
+    - 修复 `providerHandleChain` 嵌套 `item.handle`（`threadId` / `nativeId`）提取，并补充查询 `agent-identities.db` (`provider_links`)。
+    - 扩展 [`monitor-core.ts`](../orca-plugin/src/monitor-core.ts) 同步扫描 Orca 托管的 `codex-runtime-home` 目录，并新增按需定向加载机制（超出每个智能体近期条数上限的历史会话也能在切入项目时直接定位并加入下拉列表）。
+    - 在 [`panel.tsx`](../orca-plugin/src/panel.tsx) 中为 `Select` / `Switch` 的 `onChange` 增加防误触发保护，避免程序更新选中会话时被意外锁定为手动模式。
 
 ### 二、Agent Usage Insights 多智能体用量与花费插件（`orca-usage-insights`）
 - **v0.1.0**：实现 10 大编程智能体（含 Cursor 本地会话检测）统一采集器 [`collector.ts`](../orca-usage-insights/src/collector.ts)、主流模型定价与双币种折算引擎 [`pricing.ts`](../orca-usage-insights/src/pricing.ts)，支持 `今日 / 近7天 / 近一月 / 全部` 四维度统计与每日分智能体平滑面积图。

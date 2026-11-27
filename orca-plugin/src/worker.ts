@@ -22,6 +22,7 @@ export interface WorkerOptions {
   brainDirs?: BrainDirSpec[]
   paths?: MultiAgentMonitorPaths
   orcaContextPaths?: OrcaContextPaths
+  perAgentLimit?: number
   pollMs?: number
   resolveActiveSession?: (workspaceId: string | null) => Promise<ActiveOrcaSessionInfo>
 }
@@ -52,6 +53,7 @@ export function createActivator(options: WorkerOptions = {}) {
     const scanner = new TranscriptScanner({
       brainDirs: options.brainDirs,
       paths: options.paths,
+      perAgentLimit: options.perAgentLimit,
     })
     let followMode: 'auto' | 'manual' = 'auto'
     let manualSessionId: string | null = null
@@ -78,7 +80,9 @@ export function createActivator(options: WorkerOptions = {}) {
       if (options.resolveActiveSession) {
         return options.resolveActiveSession(focusedWorkspaceId)
       }
-      return resolveActiveOrcaSession(focusedWorkspaceId, options.orcaContextPaths)
+      return resolveActiveOrcaSession(focusedWorkspaceId, options.orcaContextPaths, {
+        displayName: focusedWorkspaceName,
+      })
     }
 
     const updateStatusBar = async (snap: MonitorSnapshot): Promise<void> => {
@@ -118,6 +122,7 @@ export function createActivator(options: WorkerOptions = {}) {
       const snap = await scanner.scan({
         selectedSessionId: followMode === 'manual' ? manualSessionId : null,
         matchNativeIds: followMode === 'auto' ? candidateIds : undefined,
+        activeProvider: followMode === 'auto' ? active.provider : null,
         agentFilter: followMode === 'auto' ? 'all' : agentFilter,
       })
 
@@ -148,7 +153,7 @@ export function createActivator(options: WorkerOptions = {}) {
 
       const followContext: FollowContext = {
         mode: followMode,
-        activeWorkspaceId: focusedWorkspaceId,
+        activeWorkspaceId: active.workspaceId ?? focusedWorkspaceId,
         activeWorkspaceName: focusedWorkspaceName,
         activeOrcaSessionId: active.orcaSessionId,
         activeProvider: active.provider,

@@ -61,6 +61,7 @@ export interface MultiAgentMonitorPaths {
   antigravityCliDir?: string
   antigravityIdeDir?: string
   codexDir?: string
+  codexRuntimeDir?: string
   claudeDir?: string
   grokDir?: string
   devinDbPath?: string
@@ -726,7 +727,11 @@ async function getDatabaseSync(): Promise<DatabaseSyncCtor | null> {
   return cachedDatabaseSync
 }
 
-async function scanDevinSessions(dbPath: string, limit = 10): Promise<ParsedSession[]> {
+async function scanDevinSessions(
+  dbPath: string,
+  limit = 10,
+  targetSessionId?: string
+): Promise<ParsedSession[]> {
   if (!existsSync(dbPath)) return []
   const DatabaseSync = await getDatabaseSync()
   if (!DatabaseSync) return []
@@ -734,9 +739,13 @@ async function scanDevinSessions(dbPath: string, limit = 10): Promise<ParsedSess
   const results: ParsedSession[] = []
   const db = new DatabaseSync(dbPath, { readOnly: true })
   try {
-    const sessRows = db
-      .prepare(`SELECT id, title, model, last_activity_at FROM sessions ORDER BY last_activity_at DESC LIMIT ?`)
-      .all(limit)
+    const sessRows = targetSessionId
+      ? db
+          .prepare(`SELECT id, title, model, last_activity_at FROM sessions WHERE id = ? LIMIT 1`)
+          .all(targetSessionId)
+      : db
+          .prepare(`SELECT id, title, model, last_activity_at FROM sessions ORDER BY last_activity_at DESC LIMIT ?`)
+          .all(limit)
 
     for (const sr of sessRows) {
       const sid = typeof sr.id === 'string' ? sr.id : ''
@@ -804,7 +813,11 @@ async function scanDevinSessions(dbPath: string, limit = 10): Promise<ParsedSess
   return results
 }
 
-async function scanOpenCodeSessions(dbPath: string, limit = 10): Promise<ParsedSession[]> {
+async function scanOpenCodeSessions(
+  dbPath: string,
+  limit = 10,
+  targetSessionId?: string
+): Promise<ParsedSession[]> {
   if (!existsSync(dbPath)) return []
   const DatabaseSync = await getDatabaseSync()
   if (!DatabaseSync) return []
@@ -812,10 +825,14 @@ async function scanOpenCodeSessions(dbPath: string, limit = 10): Promise<ParsedS
   const results: ParsedSession[] = []
   const db = new DatabaseSync(dbPath, { readOnly: true })
   try {
-    // 只取最近更新的 N 个 session，避免扫 667MB 全表
-    const sessRows = db
-      .prepare(`SELECT id, title, time_updated FROM session ORDER BY time_updated DESC LIMIT ?`)
-      .all(limit)
+    // 只取最近更新的 N 个 session，避免扫 667MB 全表；按需定向查询单会话
+    const sessRows = targetSessionId
+      ? db
+          .prepare(`SELECT id, title, time_updated FROM session WHERE id = ? LIMIT 1`)
+          .all(targetSessionId)
+      : db
+          .prepare(`SELECT id, title, time_updated FROM session ORDER BY time_updated DESC LIMIT ?`)
+          .all(limit)
 
     for (const sr of sessRows) {
       const sid = typeof sr.id === 'string' ? sr.id : ''
@@ -921,6 +938,53 @@ function collectRecentFiles(
   return found.slice(0, maxCount)
 }
 
+function findMatchingFileInDir(
+  rootDir: string,
+  predicate: (fullPath: string, name: string) => boolean,
+  maxDepth: number
+): { path: string; mtimeMs: number; size: number } | null {
+  if (!rootDir || !existsSync(rootDir)) return null
+  let best: { path: string; mtimeMs: number; size: number } | null = null
+  const stack: Array<{ dir: string; depth: number }> = [{ dir: rootDir, depth: 0 }]
+
+  while (stack.length > 0) {
+    const cur = stack.pop()!
+    let entries
+    try {
+      entries = readdirSync(cur.dir, { withFileTypes: true })
+    } catch {
+      continue
+    }
+    for (const ent of entries) {
+      if (ent.name === 'node_modules' || ent.name === '.git' || ent.name === 'cache') continue
+      const full = join(cur.dir, ent.name)
+      if (ent.isDirectory()) {
+        if (cur.depth < maxDepth) stack.push({ dir: full, depth: cur.depth + 1 })
+      } else if (ent.isFile() && predicate(full, ent.name)) {
+        try {
+          const st = statSync(full)
+          if (!best || st.mtimeMs > best.mtimeMs) {
+            best = { path: full, mtimeMs: st.mtimeMs, size: st.size }
+          }
+        } catch {
+          continue
+        }
+      }
+    }
+  }
+  return best
+}
+
+function matchesSessionCandidate(s: Pick<SessionSummary, 'id' | 'filePath'>, candidate: string): boolean {
+  if (!candidate) return false
+  return (
+    s.id === candidate ||
+    s.filePath === candidate ||
+    (candidate.length >= 8 && s.id.includes(candidate)) ||
+    (s.id.length >= 8 && candidate.includes(s.id))
+  )
+}
+
 export function getDefaultBrainDirs(home = homedir()): BrainDirSpec[] {
   const candidates: BrainDirSpec[] = []
   const seen = new Set<string>()
@@ -981,6 +1045,9 @@ export class TranscriptScanner {
       antigravityCliDir: options.paths?.antigravityCliDir ?? join(home, '.gemini', 'antigravity-cli', 'brain'),
       antigravityIdeDir: options.paths?.antigravityIdeDir ?? join(home, '.gemini', 'antigravity', 'brain'),
       codexDir: options.paths?.codexDir ?? join(home, '.codex', 'sessions'),
+      codexRuntimeDir:
+        options.paths?.codexRuntimeDir ??
+        join(home, 'Library', 'Application Support', 'Orca', 'codex-runtime-home', 'home', 'sessions'),
       claudeDir: options.paths?.claudeDir ?? join(home, '.claude', 'projects'),
       grokDir: options.paths?.grokDir ?? join(home, '.grok', 'sessions'),
       devinDbPath: options.paths?.devinDbPath ?? join(home, '.local', 'share', 'devin', 'cli', 'sessions.db'),
@@ -1012,10 +1079,243 @@ export class TranscriptScanner {
     }
   }
 
+  private parseSingleFileByHint(fp: string, activeProvider?: string | null): ParsedSession | null {
+    if (!fp || !existsSync(fp)) return null
+    let st
+    try {
+      st = statSync(fp)
+      if (!st.isFile()) return null
+    } catch {
+      return null
+    }
+    const lowerPath = fp.toLowerCase()
+    const prov = (activeProvider ?? '').toLowerCase()
+    const fileName = basename(fp)
+
+    if (fileName === 'transcript.jsonl' || prov.includes('antigravity') || lowerPath.includes('antigravity')) {
+      const source: SessionSource = lowerPath.includes('antigravity-cli') ? 'Antigravity' : 'Antigravity IDE'
+      const parts = fp.split('/')
+      const sysIdx = parts.lastIndexOf('.system_generated')
+      const sid = sysIdx > 0 ? parts[sysIdx - 1] : basename(fp, '.jsonl')
+      return this.readCachedFile(fp, st.mtimeMs, st.size, (raw) =>
+        parseTranscriptContent(raw, { id: sid, source, filePath: fp, fileMtimeMs: st.mtimeMs })
+      )
+    }
+    if (fileName === 'updates.jsonl' || prov.includes('grok') || lowerPath.includes('/.grok/')) {
+      const parts = fp.split('/')
+      const sid = parts[parts.length - 2] || basename(fp)
+      return this.readCachedFile(fp, st.mtimeMs, st.size, (raw) =>
+        parseGrokUpdatesContent(raw, { id: sid, filePath: fp, fileMtimeMs: st.mtimeMs })
+      )
+    }
+    if (prov === 'pi' || lowerPath.includes('/.pi/')) {
+      const sid = basename(fp, '.jsonl')
+      return this.readCachedFile(fp, st.mtimeMs, st.size, (raw) =>
+        parsePiOrOmpContent(raw, { id: sid, agent: 'pi', filePath: fp, fileMtimeMs: st.mtimeMs })
+      )
+    }
+    if (prov === 'omp' || lowerPath.includes('/.omp/')) {
+      const sid = basename(fp, '.jsonl')
+      return this.readCachedFile(fp, st.mtimeMs, st.size, (raw) =>
+        parsePiOrOmpContent(raw, { id: sid, agent: 'omp', filePath: fp, fileMtimeMs: st.mtimeMs })
+      )
+    }
+    if (
+      prov.includes('codex') ||
+      lowerPath.includes('/.codex/') ||
+      lowerPath.includes('codex-runtime-home')
+    ) {
+      const sid = basename(fp, '.jsonl')
+      return this.readCachedFile(fp, st.mtimeMs, st.size, (raw) =>
+        parseCodexSessionContent(raw, { id: sid, filePath: fp, fileMtimeMs: st.mtimeMs })
+      )
+    }
+    if (prov.includes('qoder') || lowerPath.includes('/.qoder-cn/')) {
+      const sid = basename(fp, '.jsonl')
+      return this.readCachedFile(fp, st.mtimeMs, st.size, (raw) =>
+        parseClaudeOrQoderContent(raw, { id: sid, agent: 'qoder_cn', filePath: fp, fileMtimeMs: st.mtimeMs })
+      )
+    }
+    if (prov.includes('claude') || lowerPath.includes('/.claude/')) {
+      const sid = basename(fp, '.jsonl')
+      return this.readCachedFile(fp, st.mtimeMs, st.size, (raw) =>
+        parseClaudeOrQoderContent(raw, { id: sid, agent: 'claude', filePath: fp, fileMtimeMs: st.mtimeMs })
+      )
+    }
+    return null
+  }
+
+  private async loadTargetedSession(
+    candidateIds: string[],
+    activeProvider?: string | null
+  ): Promise<ParsedSession | null> {
+    const prov = (activeProvider ?? '').toLowerCase()
+
+    // 1. 若候选本身就是本地文件路径（如 Pi 的 adopted_native_id），直接按路径读取
+    for (const cid of candidateIds) {
+      if (!cid || !cid.startsWith('/')) continue
+      const parsed = this.parseSingleFileByHint(cid, activeProvider)
+      if (parsed) return parsed
+    }
+
+    if (this.customBrainDirs) {
+      for (const cid of candidateIds) {
+        if (!cid || cid.includes('/')) continue
+        for (const { dir, source } of this.customBrainDirs) {
+          const fp = join(dir, cid, '.system_generated', 'logs', 'transcript.jsonl')
+          if (!existsSync(fp)) continue
+          try {
+            const st = statSync(fp)
+            const parsed = this.readCachedFile(fp, st.mtimeMs, st.size, (raw) =>
+              parseTranscriptContent(raw, { id: cid, source, filePath: fp, fileMtimeMs: st.mtimeMs })
+            )
+            if (parsed) return parsed
+          } catch {
+            continue
+          }
+        }
+      }
+      return null
+    }
+
+    const matchProv = (keywords: string[]) => !prov || keywords.some((k) => prov.includes(k))
+
+    for (const cid of candidateIds) {
+      if (!cid || cid.length < 6) continue
+
+      // 2. Antigravity 直接 O(1) 路径查找
+      if (matchProv(['antigravity', 'agy']) && !cid.includes('/')) {
+        for (const [dir, source] of [
+          [this.paths.antigravityCliDir, 'Antigravity'],
+          [this.paths.antigravityIdeDir, 'Antigravity IDE'],
+        ] as const) {
+          const fp = join(dir, cid, '.system_generated', 'logs', 'transcript.jsonl')
+          if (!existsSync(fp)) continue
+          try {
+            const st = statSync(fp)
+            const parsed = this.readCachedFile(fp, st.mtimeMs, st.size, (raw) =>
+              parseTranscriptContent(raw, { id: cid, source, filePath: fp, fileMtimeMs: st.mtimeMs })
+            )
+            if (parsed) return parsed
+          } catch {
+            continue
+          }
+        }
+      }
+
+      // 3. Codex（同时检索 ~/.codex/sessions 与 Orca codex-runtime-home）
+      if (matchProv(['codex'])) {
+        for (const dir of [this.paths.codexDir, this.paths.codexRuntimeDir]) {
+          const f = findMatchingFileInDir(dir, (_full, name) => name.endsWith('.jsonl') && name.includes(cid), 5)
+          if (f) {
+            const sid = basename(f.path, '.jsonl')
+            const parsed = this.readCachedFile(f.path, f.mtimeMs, f.size, (raw) =>
+              parseCodexSessionContent(raw, { id: sid, filePath: f.path, fileMtimeMs: f.mtimeMs })
+            )
+            if (parsed) return parsed
+          }
+        }
+      }
+
+      // 4. Pi / OMP
+      if (matchProv(['pi'])) {
+        const f = findMatchingFileInDir(
+          this.paths.piDir,
+          (full, name) => name.endsWith('.jsonl') && (full === cid || name.includes(cid)),
+          4
+        )
+        if (f) {
+          const sid = basename(f.path, '.jsonl')
+          const parsed = this.readCachedFile(f.path, f.mtimeMs, f.size, (raw) =>
+            parsePiOrOmpContent(raw, { id: sid, agent: 'pi', filePath: f.path, fileMtimeMs: f.mtimeMs })
+          )
+          if (parsed) return parsed
+        }
+      }
+      if (matchProv(['omp'])) {
+        const f = findMatchingFileInDir(
+          this.paths.ompDir,
+          (full, name) => name.endsWith('.jsonl') && (full === cid || name.includes(cid)),
+          4
+        )
+        if (f) {
+          const sid = basename(f.path, '.jsonl')
+          const parsed = this.readCachedFile(f.path, f.mtimeMs, f.size, (raw) =>
+            parsePiOrOmpContent(raw, { id: sid, agent: 'omp', filePath: f.path, fileMtimeMs: f.mtimeMs })
+          )
+          if (parsed) return parsed
+        }
+      }
+
+      // 5. Grok
+      if (matchProv(['grok'])) {
+        const f = findMatchingFileInDir(
+          this.paths.grokDir,
+          (full, name) => name === 'updates.jsonl' && full.includes(cid),
+          4
+        )
+        if (f) {
+          const parts = f.path.split('/')
+          const sid = parts[parts.length - 2] || basename(f.path)
+          const parsed = this.readCachedFile(f.path, f.mtimeMs, f.size, (raw) =>
+            parseGrokUpdatesContent(raw, { id: sid, filePath: f.path, fileMtimeMs: f.mtimeMs })
+          )
+          if (parsed) return parsed
+        }
+      }
+
+      // 6. Claude Code / Qoder CN
+      if (matchProv(['claude'])) {
+        const f = findMatchingFileInDir(
+          this.paths.claudeDir,
+          (_full, name) => name.endsWith('.jsonl') && name.includes(cid),
+          4
+        )
+        if (f) {
+          const sid = basename(f.path, '.jsonl')
+          const parsed = this.readCachedFile(f.path, f.mtimeMs, f.size, (raw) =>
+            parseClaudeOrQoderContent(raw, { id: sid, agent: 'claude', filePath: f.path, fileMtimeMs: f.mtimeMs })
+          )
+          if (parsed) return parsed
+        }
+      }
+      if (matchProv(['qoder'])) {
+        const f = findMatchingFileInDir(
+          this.paths.qoderCnDir,
+          (_full, name) => name.endsWith('.jsonl') && name.includes(cid),
+          3
+        )
+        if (f) {
+          const sid = basename(f.path, '.jsonl')
+          const parsed = this.readCachedFile(f.path, f.mtimeMs, f.size, (raw) =>
+            parseClaudeOrQoderContent(raw, { id: sid, agent: 'qoder_cn', filePath: f.path, fileMtimeMs: f.mtimeMs })
+          )
+          if (parsed) return parsed
+        }
+      }
+
+      // 7. Devin SQLite 定向查询
+      if (matchProv(['devin'])) {
+        const list = await scanDevinSessions(this.paths.devinDbPath, 1, cid)
+        if (list[0]) return list[0]
+      }
+
+      // 8. OpenCode SQLite 定向查询
+      if (matchProv(['opencode'])) {
+        const ocDb = join(this.paths.opencodeDir, 'opencode.db')
+        const list = await scanOpenCodeSessions(ocDb, 1, cid)
+        if (list[0]) return list[0]
+      }
+    }
+
+    return null
+  }
+
   async scan(
     opts: {
       selectedSessionId?: string | null
       matchNativeIds?: string[]
+      activeProvider?: string | null
       agentFilter?: AgentKind | 'all'
       nowMs?: number
     } = {}
@@ -1092,13 +1392,26 @@ export class TranscriptScanner {
         }
       }
 
-      // 2. Codex
-      for (const f of collectRecentFiles(this.paths.codexDir, (n) => n.endsWith('.jsonl'), 5, this.perAgentLimit)) {
+      // 2. Codex（同时扫描 ~/.codex/sessions 与 Orca 托管的 codex-runtime-home/home/sessions）
+      const codexFiles = [
+        ...collectRecentFiles(this.paths.codexDir, (n) => n.endsWith('.jsonl'), 5, this.perAgentLimit),
+        ...collectRecentFiles(this.paths.codexRuntimeDir, (n) => n.endsWith('.jsonl'), 5, this.perAgentLimit),
+      ]
+        .sort((a, b) => b.mtimeMs - a.mtimeMs)
+      const seenCodex = new Set<string>()
+      let codexCount = 0
+      for (const f of codexFiles) {
+        if (codexCount >= this.perAgentLimit) break
         const sid = basename(f.path, '.jsonl')
+        if (seenCodex.has(sid)) continue
+        seenCodex.add(sid)
         const p = this.readCachedFile(f.path, f.mtimeMs, f.size, (raw) =>
           parseCodexSessionContent(raw, { id: sid, filePath: f.path, fileMtimeMs: f.mtimeMs })
         )
-        if (p) sessions.push(p)
+        if (p) {
+          sessions.push(p)
+          codexCount += 1
+        }
       }
 
       // 3. Claude Code
@@ -1195,6 +1508,32 @@ export class TranscriptScanner {
 
     sessions.sort((a, b) => b.lastUpdatedMs - a.lastUpdatedMs)
 
+    // 在应用全局 maxSessions 截断前，先确保当前聚焦窗口的会话（哪怕早于前 12 条）被按需加载进来
+    let targetedSession: ParsedSession | null = null
+    if (!opts.selectedSessionId && opts.matchNativeIds && opts.matchNativeIds.length > 0) {
+      let existingHit: ParsedSession | null = null
+      for (const candidate of opts.matchNativeIds) {
+        if (!candidate) continue
+        const hit = sessions.find((s) => matchesSessionCandidate(s, candidate))
+        if (hit) {
+          existingHit = hit
+          break
+        }
+      }
+      if (!existingHit) {
+        const loaded = await this.loadTargetedSession(opts.matchNativeIds, opts.activeProvider)
+        if (loaded) {
+          targetedSession = loaded
+          if (!sessions.some((s) => s.id === loaded.id)) {
+            sessions.push(loaded)
+            sessions.sort((a, b) => b.lastUpdatedMs - a.lastUpdatedMs)
+          }
+        }
+      } else {
+        targetedSession = existingHit
+      }
+    }
+
     const filtered =
       opts.agentFilter && opts.agentFilter !== 'all'
         ? sessions.filter((s) => s.agent === opts.agentFilter)
@@ -1232,21 +1571,20 @@ export class TranscriptScanner {
     const totNf = nfCacheRead + nfFreshInput
     const trimmed = filtered.slice(0, this.maxSessions)
 
-    // 匹配选中的会话（支持精确 ID、文件路径、或 UUID 子串匹配如 Pi/Codex 文件名）
+    // 匹配选中的会话（支持精确 ID、文件路径、UUID 子串及按需定向加载的老会话）
     let selectedFull: ParsedSession | null = null
     if (opts.selectedSessionId) {
-      selectedFull = trimmed.find((s) => s.id === opts.selectedSessionId) ?? null
+      selectedFull = filtered.find((s) => s.id === opts.selectedSessionId) ?? null
+    }
+    if (!selectedFull && targetedSession) {
+      if (!opts.agentFilter || opts.agentFilter === 'all' || targetedSession.agent === opts.agentFilter) {
+        selectedFull = targetedSession
+      }
     }
     if (!selectedFull && opts.matchNativeIds && opts.matchNativeIds.length > 0) {
       for (const candidate of opts.matchNativeIds) {
         if (!candidate) continue
-        const hit = trimmed.find(
-          (s) =>
-            s.id === candidate ||
-            s.filePath === candidate ||
-            (candidate.length >= 8 && s.id.includes(candidate)) ||
-            (s.id.length >= 8 && candidate.includes(s.id))
-        )
+        const hit = filtered.find((s) => matchesSessionCandidate(s, candidate))
         if (hit) {
           selectedFull = hit
           break
@@ -1255,6 +1593,14 @@ export class TranscriptScanner {
     }
     if (!selectedFull) {
       selectedFull = trimmed[0] ?? null
+    }
+
+    // 确保选中的老会话也在下拉列表中（否则 Select 组件会找不到对应 option）
+    if (selectedFull && !trimmed.some((s) => s.id === selectedFull!.id)) {
+      trimmed.unshift(selectedFull)
+      if (trimmed.length > this.maxSessions) {
+        trimmed.pop()
+      }
     }
 
     const selectedDetail: SessionDetail | null = selectedFull

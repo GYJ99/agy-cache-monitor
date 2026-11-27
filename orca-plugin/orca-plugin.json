@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "agy-cache-monitor",
   "name": "AGY Cache Monitor",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "纯本地只读监控 Antigravity、Codex、Claude Code、Grok、Devin、Qoder CN、Pi、OpenCode、OMP 每轮输入/输出、生成速度(t/s)、上下文长度与 KV-Cache 命中率，自动跟随 Orca 当前会话窗口。",
   "engines": {
     "orca": ">=1.4.248"

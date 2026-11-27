@@ -275,6 +275,7 @@ export default function Panel() {
           label="跟随当前窗口"
           checked={followAuto}
           onChange={(checked) => {
+            if (checked === followAuto) return
             set(followAutoAtom, checked)
             void fetchSnapshot(true, {
               followMode: checked ? 'auto' : 'manual',
@@ -294,7 +295,10 @@ export default function Panel() {
       </Row>
 
       {isUnmatchedActive && (
-        <Callout tone="neutral" title={`当前窗口 (${fc?.activeProvider}) 暂无本地 Token 日志`}>
+        <Callout
+          tone="neutral"
+          title={`当前窗口 (${fc?.activeProvider}${fc?.activeTitle ? ` · ${truncateTitle(fc.activeTitle, 18)}` : ''}) 暂无本地 Token 日志`}
+        >
           已自动回退显示最近活跃的 {cur.agentLabel} 会话；当前会话产出 Token 后将自动同步。
         </Callout>
       )}
@@ -307,6 +311,7 @@ export default function Panel() {
           options={AGENT_FILTER_OPTIONS}
           onChange={(v) => {
             const next = v as AgentKind | 'all'
+            if (next === agentFilter) return
             set(agentFilterAtom, next)
             void fetchSnapshot(false, { agentFilter: next, followMode: 'manual', sessionId: null })
           }}
@@ -319,6 +324,7 @@ export default function Panel() {
         value={cur.id}
         options={sessionOptions}
         onChange={(nextId) => {
+          if (!nextId || nextId === cur.id) return
           set(followAutoAtom, false)
           void fetchSnapshot(false, { sessionId: nextId, followMode: 'manual' })
         }}
