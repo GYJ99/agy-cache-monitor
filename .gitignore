@@ -1,0 +1,12 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+
+# Dependencies & Caches
+node_modules/
+.orca/
+*.log
+fx-cache.json
+.env
+.env.*

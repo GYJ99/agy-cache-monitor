@@ -1,0 +1,1173 @@
+<!doctype html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agent Usage Insights</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0c0e13;
+      --surface: #13161f;
+      --surface-2: #1a1e2a;
+      --surface-hover: #212636;
+      --border: #252b3b;
+      --text: #eef2ff;
+      --muted: #8b94ad;
+      --accent: #60a5fa;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --cny: #fbbf24;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", sans-serif;
+    }
+    html.light {
+      color-scheme: light;
+      --bg: #f5f7fb;
+      --surface: #ffffff;
+      --surface-2: #eef2f7;
+      --surface-hover: #e5ebf4;
+      --border: #dde3ee;
+      --text: #111827;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --cny: #b45309;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 14px;
+      font-family: var(--sans);
+      font-size: 13px;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      overflow-x: hidden;
+    }
+
+    /* 顶部原创精密极光遥测 Banner（自适应深浅主题） */
+    .hero {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      min-height: 98px;
+      padding: 15px 18px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background:
+        radial-gradient(110% 140% at 88% 12%, rgba(56, 189, 248, 0.24) 0%, rgba(56, 189, 248, 0) 56%),
+        radial-gradient(90% 130% at 14% 96%, rgba(16, 185, 129, 0.20) 0%, rgba(16, 185, 129, 0) 54%),
+        linear-gradient(125deg, #0b1222 0%, #101b32 52%, #0c1f29 100%);
+      color: #f1f5f9;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    html.light .hero {
+      background:
+        radial-gradient(95% 140% at 88% 10%, rgba(37, 99, 235, 0.14) 0%, rgba(37, 99, 235, 0) 58%),
+        radial-gradient(85% 120% at 12% 95%, rgba(16, 185, 129, 0.14) 0%, rgba(16, 185, 129, 0) 55%),
+        linear-gradient(125deg, #f5f9ff 0%, #edf4ff 52%, #eefbf6 100%);
+      color: #0f172a;
+      border-color: #d6e2f5;
+      box-shadow: 0 2px 10px rgba(37, 99, 235, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+    .hero-artwork {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .hero-grid-dot { fill: rgba(148, 163, 184, 0.20); }
+    .hero-arc { stroke: rgba(96, 165, 250, 0.22); }
+    .hero-wave-1 { stroke: rgba(56, 189, 248, 0.72); }
+    .hero-wave-2 { stroke: rgba(52, 211, 153, 0.62); }
+    .hero-wave-fill { fill: url(#telemetryRibbonDark); }
+    .hero-node { fill: #38bdf8; }
+    .hero-node-2 { fill: #34d399; }
+    html.light .hero-grid-dot { fill: rgba(37, 99, 235, 0.14); }
+    html.light .hero-arc { stroke: rgba(37, 99, 235, 0.16); }
+    html.light .hero-wave-1 { stroke: rgba(37, 99, 235, 0.45); }
+    html.light .hero-wave-2 { stroke: rgba(16, 185, 129, 0.45); }
+    html.light .hero-wave-fill { fill: url(#telemetryRibbonLight); }
+    html.light .hero-node { fill: #2563eb; }
+    html.light .hero-node-2 { fill: #10b981; }
+    .hero-content {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .hero-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .hero-sub {
+      font-size: 11px;
+      color: rgba(203, 213, 225, 0.82);
+      margin-top: 2px;
+    }
+    html.light .hero-sub {
+      color: #475569;
+    }
+    .hero-metrics {
+      font-family: var(--mono);
+      font-size: 20px;
+      font-weight: 700;
+      margin-top: 8px;
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .hero-metrics .est {
+      font-size: 13px;
+      font-weight: 600;
+      color: #fbbf24;
+    }
+    html.light .hero-metrics .est {
+      color: #b45309;
+    }
+    .hero-badge {
+      font-size: 11px;
+      font-family: var(--mono);
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      color: #e2e8f0;
+      backdrop-filter: blur(6px);
+    }
+    html.light .hero-badge {
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid rgba(37, 99, 235, 0.18);
+      color: #1e3a8a;
+    }
+
+    /* 控制栏 */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .toolbar-left, .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .seg {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .seg button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 4px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .seg button:hover { color: var(--text); }
+    .seg button.active {
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .fx-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px 8px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .fx-box input {
+      width: 54px;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      outline: none;
+      text-align: right;
+    }
+    .fx-tag {
+      border: 0;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      background: var(--surface-2);
+      color: var(--success);
+      cursor: pointer;
+    }
+    .fx-tag.manual {
+      color: var(--warning);
+    }
+    .icon-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .icon-btn:hover { border-color: var(--accent); background: var(--surface-2); }
+
+    /* 智能体筛选条 */
+    .agent-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 11.5px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .chip:hover { border-color: var(--accent); color: var(--text); }
+    .chip.active {
+      background: var(--surface-2);
+      color: var(--text);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    .chip.undetected { opacity: 0.45; }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* 6 张 KPI 卡片 */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 92px;
+    }
+    .kpi-label {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .kpi-val {
+      font-family: var(--mono);
+      font-size: 20px;
+      font-weight: 700;
+      margin: 4px 0 2px;
+      letter-spacing: -0.02em;
+    }
+    .kpi-sub {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .kpi-cny {
+      color: var(--cny);
+      font-weight: 600;
+    }
+    .progress-track {
+      height: 5px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      overflow: hidden;
+      margin: 6px 0 4px;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #10b981, #22c55e, #f59e0b);
+    }
+
+    /* 主双栏区 */
+    .main-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: grid;
+      grid-template-columns: minmax(250px, 320px) minmax(0, 1fr);
+      gap: 18px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 720px) {
+      .main-card { grid-template-columns: 1fr; }
+    }
+    .left-total {
+      font-family: var(--mono);
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+    .left-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .provider-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-bottom: 14px;
+    }
+    .provider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .provider-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .provider-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      font-size: 12.5px;
+    }
+    .provider-val {
+      font-family: var(--mono);
+      font-weight: 600;
+      font-size: 12.5px;
+    }
+    .provider-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--mono);
+      padding-left: 13px;
+    }
+    .mini-bar {
+      height: 3px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      overflow: hidden;
+      margin-left: 13px;
+    }
+    .mini-bar > div { height: 100%; border-radius: 999px; }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 12px 0;
+    }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .stat-item .k { font-size: 11px; color: var(--muted); }
+    .stat-item .v { font-family: var(--mono); font-size: 14px; font-weight: 700; margin-top: 2px; }
+    .stat-item .v.good { color: var(--success); }
+
+    /* 图表容器 */
+    .chart-panel {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .chart-title { font-size: 13px; font-weight: 600; }
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 4px; }
+    .chart-stage {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      min-height: 230px;
+    }
+    .chart-svg {
+      width: 100%;
+      height: 240px;
+      display: block;
+    }
+    .tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: rgba(15, 18, 28, 0.95);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 11.5px;
+      font-family: var(--mono);
+      color: #f1f5f9;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      z-index: 5;
+      min-width: 165px;
+      display: none;
+    }
+    html.light .tooltip {
+      background: rgba(255, 255, 255, 0.97);
+      color: #0f172a;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+    }
+
+    /* 明细表 */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 420px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: 11.5px;
+    }
+    th, td {
+      padding: 7px 9px;
+      border-bottom: 1px solid var(--border);
+      text-align: right;
+      white-space: nowrap;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: var(--surface-2);
+      color: var(--muted);
+      font-weight: 600;
+      z-index: 1;
+    }
+    th:first-child, td:first-child { text-align: left; }
+    tbody tr:hover { background: var(--surface-hover); }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      background: var(--surface-2);
+      color: var(--muted);
+    }
+    .tag.ok { color: var(--success); }
+    .tag.warn { color: var(--warning); }
+    .note-box {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 8px;
+      line-height: 1.5;
+    }
+    .empty {
+      padding: 40px 16px;
+      text-align: center;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="hero">
+    <svg class="hero-artwork" viewBox="0 0 900 116" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <pattern id="telemetryDots" width="22" height="22" patternUnits="userSpaceOnUse">
+          <circle class="hero-grid-dot" cx="2" cy="2" r="1.15" />
+        </pattern>
+        <linearGradient id="telemetryRibbonDark" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.22" />
+          <stop offset="55%" stop-color="#818cf8" stop-opacity="0.10" />
+          <stop offset="100%" stop-color="#34d399" stop-opacity="0.02" />
+        </linearGradient>
+        <linearGradient id="telemetryRibbonLight" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#2563eb" stop-opacity="0.14" />
+          <stop offset="55%" stop-color="#06b6d4" stop-opacity="0.08" />
+          <stop offset="100%" stop-color="#10b981" stop-opacity="0.02" />
+        </linearGradient>
+      </defs>
+      <rect width="900" height="116" fill="url(#telemetryDots)" />
+      <!-- 右侧精密测距同心弧线 -->
+      <g fill="none" class="hero-arc" stroke-width="1">
+        <circle cx="812" cy="58" r="34" stroke-dasharray="4 4" />
+        <circle cx="812" cy="58" r="64" />
+        <circle cx="812" cy="58" r="98" stroke-dasharray="6 6" />
+        <line x1="704" y1="58" x2="896" y2="58" opacity="0.45" />
+        <line x1="812" y1="0" x2="812" y2="116" opacity="0.45" />
+      </g>
+      <!-- 原创流体信号脉冲光轨 -->
+      <path class="hero-wave-fill" d="M0 92 C110 88, 175 44, 290 54 C405 64, 465 26, 585 38 C690 48, 760 18, 900 28 L900 116 L0 116 Z" />
+      <path class="hero-wave-1" fill="none" stroke-width="1.8" d="M0 92 C110 88, 175 44, 290 54 C405 64, 465 26, 585 38 C690 48, 760 18, 900 28" />
+      <path class="hero-wave-2" fill="none" stroke-width="1.35" stroke-dasharray="5 4" d="M0 104 C135 76, 220 82, 340 62 C460 42, 540 72, 665 44 C760 22, 825 46, 900 34" />
+      <!-- 关键数据采样光点 -->
+      <circle class="hero-node" cx="290" cy="54" r="3.2" />
+      <circle class="hero-node" cx="585" cy="38" r="3.4" />
+      <circle class="hero-node-2" cx="665" cy="44" r="3.0" />
+      <circle class="hero-node" cx="812" cy="24" r="3.6" />
+    </svg>
+    <div class="hero-content">
+      <div>
+        <div class="hero-title">Agent Usage Insights</div>
+        <div class="hero-sub" id="heroUpdated">正在扫描本机 10 个编程智能体...</div>
+        <div class="hero-metrics">
+          <span id="heroTokens">-- tokens</span>
+          <span class="est" id="heroCost">$-- / ¥-- est.</span>
+        </div>
+      </div>
+      <div class="hero-badge" id="heroScope">本机全智能体 · 纯本地只读</div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="toolbar-left">
+      <div class="seg" id="viewSeg">
+        <button data-view="usage" class="active">总览</button>
+        <button data-view="breakdown">明细</button>
+      </div>
+      <div class="seg" id="rangeSeg">
+        <button data-range="today" class="active">今日</button>
+        <button data-range="7d">近7天</button>
+        <button data-range="30d">近一月</button>
+        <button data-range="all">全部</button>
+      </div>
+      <div class="seg" id="metricSeg">
+        <button data-metric="tokens" class="active">Tokens</button>
+        <button data-metric="usd">美元 ($)</button>
+        <button data-metric="cny">人民币 (¥)</button>
+      </div>
+    </div>
+    <div class="toolbar-right">
+      <div class="fx-box" id="fxBox" title="每日自动拉取实时美元/人民币汇率，支持手动临时覆盖">
+        <span>USD/CNY</span>
+        <input id="fxInput" type="number" step="0.01" min="1" max="20" value="6.68" />
+        <button id="fxTag" class="fx-tag" type="button" title="点击恢复为每日实时汇率">实时</button>
+      </div>
+      <button id="refreshBtn" class="icon-btn" type="button">↻ 刷新</button>
+    </div>
+  </div>
+
+  <div class="agent-bar" id="agentBar"></div>
+  <div id="root"><div class="empty">正在扫描本机 Claude / Codex / Antigravity / Grok / Devin / Qoder CN / Pi / OpenCode / Cursor / OMP...</div></div>
+
+  <script>
+    const state = {
+      view: 'usage',        // 'usage' | 'breakdown'
+      subTab: 'agents',     // 'agents' | 'models' | 'daily'
+      range: 'today',       // 默认显示今日：'today' | '7d' | '30d' | 'all'
+      metric: 'tokens',     // 'tokens' | 'usd' | 'cny'
+      manualUsdToCny: null, // null = 自动使用每日实时汇率
+      selectedAgents: [],   // [] = 全部
+      report: null,
+      loading: false,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function fmtTok(n) {
+      const v = Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0;
+      if (v >= 1e9) return (v / 1e9).toFixed(2) + 'B';
+      if (v >= 1e6) return (v / 1e6).toFixed(1) + 'M';
+      if (v >= 1e4) return (v / 1e3).toFixed(0) + 'k';
+      if (v >= 1e3) return (v / 1e3).toFixed(1) + 'k';
+      return String(v);
+    }
+    function fmtUsd(n) {
+      const v = Number.isFinite(n) ? n : 0;
+      return '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function fmtCny(n) {
+      const v = Number.isFinite(n) ? n : 0;
+      return '¥' + v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function fmtMetric(tok, usd, cny) {
+      if (state.metric === 'usd') return fmtUsd(usd);
+      if (state.metric === 'cny') return fmtCny(cny);
+      return fmtTok(tok);
+    }
+
+    function rangeLabel(r) {
+      return r === 'today' ? '今日' : r === '7d' ? '近 7 天' : r === '30d' ? '近 30 天' : '全部历史';
+    }
+
+    function renderSparkline(daily) {
+      const vals = daily.map((d) => state.metric === 'usd' ? d.totalCostUsd : state.metric === 'cny' ? d.totalCostCny : d.totalTokens);
+      if (vals.length < 2) return '';
+      const max = Math.max(...vals, 1);
+      const w = 140, h = 28, pad = 2;
+      const step = (w - pad * 2) / Math.max(vals.length - 1, 1);
+      const pts = vals.map((v, i) => `${(pad + i * step).toFixed(1)},${(h - pad - (v / max) * (h - pad * 2)).toFixed(1)}`).join(' ');
+      return `<svg width="100%" height="28" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="margin-top:4px"><polyline fill="none" stroke="var(--accent)" stroke-width="1.8" points="${pts}"/></svg>`;
+    }
+
+    function smoothPath(points) {
+      if (!points.length) return '';
+      if (points.length === 1) return `M ${points[0][0]} ${points[0][1]}`;
+      let d = `M ${points[0][0].toFixed(1)} ${points[0][1].toFixed(1)}`;
+      for (let i = 0; i < points.length - 1; i++) {
+        const [x0, y0] = points[i];
+        const [x1, y1] = points[i + 1];
+        const cx = ((x0 + x1) / 2).toFixed(1);
+        d += ` C ${cx} ${y0.toFixed(1)}, ${cx} ${y1.toFixed(1)}, ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+      }
+      return d;
+    }
+
+    function renderDailyChart(report) {
+      const daily = report.daily || [];
+      if (!daily.length) {
+        return '<div class="empty">当前时间范围内暂无按日统计数据</div>';
+      }
+      const activeAgents = report.agents.filter((a) => a.processedTokens > 0).slice(0, 6);
+      const w = 560, h = 235, padL = 44, padR = 14, padT = 14, padB = 26;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      const valOf = (d, agentId) => {
+        if (state.metric === 'usd') return d.byAgentCostUsd?.[agentId] || 0;
+        if (state.metric === 'cny') return (d.byAgentCostUsd?.[agentId] || 0) * report.usdToCny;
+        return d.byAgentTokens?.[agentId] || 0;
+      };
+
+      let maxVal = 0;
+      for (const d of daily) {
+        for (const a of activeAgents) {
+          const v = valOf(d, a.id);
+          if (v > maxVal) maxVal = v;
+        }
+      }
+      if (maxVal <= 0) maxVal = 1;
+
+      const xAt = (i) => daily.length === 1 ? padL + plotW / 2 : padL + (i / (daily.length - 1)) * plotW;
+      const yAt = (v) => padT + plotH - (v / maxVal) * plotH;
+
+      // Y 轴 4 档刻度
+      const yTicks = [0, 0.25, 0.5, 0.75, 1].map((r) => {
+        const v = maxVal * r;
+        const y = yAt(v);
+        const lbl = state.metric === 'usd' ? '$' + v.toFixed(v >= 10 ? 0 : 1)
+          : state.metric === 'cny' ? '¥' + v.toFixed(v >= 10 ? 0 : 1)
+          : fmtTok(v);
+        return `
+          <line x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}" stroke="var(--border)" stroke-dasharray="${r === 0 ? '' : '3 3'}" opacity="0.75"/>
+          <text x="${padL - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="var(--muted)" font-size="10" font-family="var(--mono)">${lbl}</text>
+        `;
+      }).join('');
+
+      // X 轴标签
+      const maxLabels = 7;
+      const stepIdx = Math.max(1, Math.ceil(daily.length / maxLabels));
+      const xLabels = daily.map((d, i) => {
+        if (i !== 0 && i !== daily.length - 1 && i % stepIdx !== 0) return '';
+        const x = xAt(i);
+        return `<text x="${x.toFixed(1)}" y="${h - 6}" text-anchor="middle" fill="var(--muted)" font-size="10" font-family="var(--mono)">${d.date.slice(5)}</text>`;
+      }).join('');
+
+      // 每个智能体渐变 + 面积 + 平滑折线
+      const defs = activeAgents.map((a) => `
+        <linearGradient id="grad-${a.id}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${a.color}" stop-opacity="0.30"/>
+          <stop offset="100%" stop-color="${a.color}" stop-opacity="0.01"/>
+        </linearGradient>
+      `).join('');
+
+      const seriesSvg = activeAgents.map((a) => {
+        const pts = daily.map((d, i) => [xAt(i), yAt(valOf(d, a.id))]);
+        if (daily.length === 1) {
+          const [cx, cy] = pts[0];
+          const barH = padT + plotH - cy;
+          return `<rect x="${(cx - 14).toFixed(1)}" y="${cy.toFixed(1)}" width="28" height="${Math.max(2, barH).toFixed(1)}" rx="4" fill="${a.color}" opacity="0.75"/>`;
+        }
+        const linePath = smoothPath(pts);
+        const areaPath = `${linePath} L ${pts[pts.length - 1][0].toFixed(1)} ${(padT + plotH).toFixed(1)} L ${pts[0][0].toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+        return `
+          <path d="${areaPath}" fill="url(#grad-${a.id})"/>
+          <path d="${linePath}" fill="none" stroke="${a.color}" stroke-width="2" stroke-linecap="round"/>
+        `;
+      }).join('');
+
+      const hitCols = daily.map((d, i) => {
+        const x = xAt(i);
+        const colW = daily.length === 1 ? plotW : plotW / daily.length;
+        return `<rect class="hover-col" data-idx="${i}" x="${(x - colW / 2).toFixed(1)}" y="${padT}" width="${Math.max(8, colW).toFixed(1)}" height="${plotH}" fill="transparent" style="cursor:crosshair"/>`;
+      }).join('');
+
+      return `
+        <div class="chart-header">
+          <div class="chart-title">每日分智能体趋势（${state.metric === 'tokens' ? 'Tokens' : state.metric === 'usd' ? '美元 USD' : '人民币 CNY'}）</div>
+          <div class="legend">
+            ${activeAgents.map((a) => `<span class="legend-item"><span class="dot" style="background:${a.color}"></span>${a.name}</span>`).join('')}
+          </div>
+        </div>
+        <div class="chart-stage" id="chartStage">
+          <svg class="chart-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+            <defs>${defs}</defs>
+            ${yTicks}
+            ${xLabels}
+            ${seriesSvg}
+            <line id="hoverGuide" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="var(--muted)" stroke-dasharray="3 3" opacity="0" />
+            ${hitCols}
+          </svg>
+          <div class="tooltip" id="chartTooltip"></div>
+        </div>
+      `;
+    }
+
+    function bindChartHover(report) {
+      const stage = $('chartStage');
+      const tip = $('chartTooltip');
+      const guide = $('hoverGuide');
+      if (!stage || !tip || !guide) return;
+      const daily = report.daily || [];
+      const agentMap = Object.fromEntries(report.agents.map((a) => [a.id, a]));
+
+      stage.querySelectorAll('.hover-col').forEach((el) => {
+        el.addEventListener('mouseenter', (ev) => {
+          const idx = Number(el.getAttribute('data-idx'));
+          const d = daily[idx];
+          if (!d) return;
+          const x = Number(el.getAttribute('x')) + Number(el.getAttribute('width')) / 2;
+          guide.setAttribute('x1', String(x));
+          guide.setAttribute('x2', String(x));
+          guide.setAttribute('opacity', '0.7');
+
+          const rows = Object.entries(d.byAgentTokens || {})
+            .sort((a, b) => b[1] - a[1])
+            .map(([aid, tok]) => {
+              const meta = agentMap[aid];
+              const usd = d.byAgentCostUsd?.[aid] || 0;
+              const cny = usd * report.usdToCny;
+              const v = state.metric === 'usd' ? fmtUsd(usd) : state.metric === 'cny' ? fmtCny(cny) : fmtTok(tok);
+              return `<div style="display:flex;justify-content:space-between;gap:12px;margin-top:3px"><span><span class="dot" style="display:inline-block;margin-right:5px;background:${meta?.color || '#94a3b8'}"></span>${meta?.name || aid}</span><strong>${v}</strong></div>`;
+            }).join('');
+
+          tip.innerHTML = `
+            <div style="font-weight:700;margin-bottom:4px;border-bottom:1px solid var(--border);padding-bottom:3px">${d.date} · ${d.turns} 轮</div>
+            <div style="margin-bottom:4px">总计: <strong>${fmtTok(d.totalTokens)}</strong> · ${fmtUsd(d.totalCostUsd)} / <span class="kpi-cny">${fmtCny(d.totalCostCny)}</span></div>
+            ${rows || '<div style="color:var(--muted)">当日无消耗</div>'}
+          `;
+          tip.style.display = 'block';
+          const rect = stage.getBoundingClientRect();
+          const relX = ev.clientX - rect.left;
+          tip.style.top = '10px';
+          if (relX > rect.width * 0.55) {
+            tip.style.left = 'auto';
+            tip.style.right = Math.max(8, rect.width - relX + 12) + 'px';
+          } else {
+            tip.style.right = 'auto';
+            tip.style.left = Math.max(8, relX + 12) + 'px';
+          }
+        });
+      });
+
+      stage.addEventListener('mouseleave', () => {
+        guide.setAttribute('opacity', '0');
+        tip.style.display = 'none';
+      });
+    }
+
+    function renderAgentBar(report) {
+      const bar = $('agentBar');
+      const selSet = new Set(state.selectedAgents);
+      const allActive = state.selectedAgents.length === 0;
+      // 始终基于固定顺序的 filterChips 渲染，切换/勾选智能体时胶囊位置与各自消耗数字绝不跳动
+      const sourceChips = report.filterChips && report.filterChips.length ? report.filterChips : report.agents;
+
+      const chips = [
+        `<span class="chip ${allActive ? 'active' : ''}" data-agent="ALL">全部智能体 (${sourceChips.filter((a) => a.detected).length}/${sourceChips.length})</span>`,
+        ...sourceChips.map((a) => {
+          const isSel = selSet.has(a.id);
+          const tok = typeof a.rangeTokens === 'number' ? a.rangeTokens : a.processedTokens;
+          return `<span class="chip ${isSel ? 'active' : ''} ${a.detected ? '' : 'undetected'}" data-agent="${a.id}" title="${a.sourceHint}${a.tokenTrackingNote ? ' · ' + a.tokenTrackingNote : ''}">
+            <span class="dot" style="background:${a.color}"></span>${a.name}${tok > 0 ? ' ' + fmtTok(tok) : ''}
+          </span>`;
+        }),
+      ];
+      bar.innerHTML = chips.join('');
+
+      bar.querySelectorAll('.chip').forEach((el) => {
+        el.addEventListener('click', () => {
+          const id = el.getAttribute('data-agent');
+          if (id === 'ALL') {
+            state.selectedAgents = [];
+          } else if (selSet.has(id)) {
+            state.selectedAgents = state.selectedAgents.filter((x) => x !== id);
+          } else {
+            state.selectedAgents = [...state.selectedAgents, id];
+          }
+          void loadReport(false);
+        });
+      });
+    }
+
+    function renderUsageView(report) {
+      const s = report.summary;
+      const visibleAgents = report.agents.filter((a) => a.processedTokens > 0 || a.tokenTrackingNote);
+
+      const providerRows = visibleAgents.length
+        ? visibleAgents.map((a) => {
+            const rightVal = fmtMetric(a.processedTokens, a.costUsd, a.costCny);
+            const subLine = a.tokenTrackingNote && a.processedTokens === 0
+              ? `<span>${a.tokenTrackingNote}</span>`
+              : `<span>${a.sharePct.toFixed(1)}% · ${a.sessions} 会话 · ${a.turns} 轮</span><span>${fmtUsd(a.costUsd)} / ${fmtCny(a.costCny)}</span>`;
+            return `
+              <div class="provider-row">
+                <div class="provider-top">
+                  <span class="provider-name"><span class="dot" style="background:${a.color}"></span>${a.name}</span>
+                  <span class="provider-val">${rightVal}</span>
+                </div>
+                <div class="provider-meta">${subLine}</div>
+                <div class="mini-bar"><div style="width:${Math.min(100, a.sharePct)}%;background:${a.color}"></div></div>
+              </div>
+            `;
+          }).join('')
+        : '<div class="empty" style="padding:18px 0">所选范围内暂无消耗记录</div>';
+
+      return `
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">处理总 Tokens（${rangeLabel(report.range)}）</div>
+            <div class="kpi-val">${fmtTok(s.processedTokens)}</div>
+            <div class="kpi-sub">${fmtTok(s.uncachedInput)} 未缓存 · ${fmtTok(s.output)} 输出</div>
+            ${renderSparkline(report.daily)}
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">折合花费（美元 / 人民币）</div>
+            <div class="kpi-val">${fmtUsd(s.costUsd)}</div>
+            <div class="kpi-sub"><span class="kpi-cny">${fmtCny(s.costCny)}</span> · 汇率 ${report.usdToCny}</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">今日消耗</div>
+            <div class="kpi-val">${fmtTok(s.todayTokens)}</div>
+            <div class="kpi-sub">${fmtUsd(s.todayCostUsd)} / <span class="kpi-cny">${fmtCny(s.todayCostCny)}</span> · ${s.todayTurns} 轮</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">缓存命中率</div>
+            <div class="kpi-val" style="color:var(--success)">${s.cacheHitRate.toFixed(1)}%</div>
+            <div class="progress-track"><div class="progress-fill" style="width:${Math.min(100, s.cacheHitRate)}%"></div></div>
+            <div class="kpi-sub">省 ${fmtUsd(s.cacheSavingsUsd)} / ${fmtCny(s.cacheSavingsCny)}</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">会话 / 轮次</div>
+            <div class="kpi-val">${s.sessions} / ${s.turns.toLocaleString()}</div>
+            <div class="kpi-sub">本机检测到 ${report.agents.filter((a) => a.detected).length} 个智能体</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">连续使用天数（Streak）</div>
+            <div class="kpi-val">${s.currentStreakDays} 天</div>
+            <div class="kpi-sub">历史最长 ${s.longestStreakDays} 天</div>
+          </div>
+        </div>
+
+        <div class="main-card">
+          <div>
+            <div class="left-total">${fmtMetric(s.processedTokens, s.costUsd, s.costCny)}</div>
+            <div class="left-sub">${s.sessions} 会话 · ${s.turns.toLocaleString()} 轮 · ${fmtUsd(s.costUsd)} / ${fmtCny(s.costCny)}</div>
+            <div class="provider-list">${providerRows}</div>
+            <div class="divider"></div>
+            <div class="stat-grid">
+              <div class="stat-item"><div class="k">总处理 Tokens</div><div class="v">${fmtTok(s.processedTokens)}</div></div>
+              <div class="stat-item"><div class="k">缓存命中输入</div><div class="v">${fmtTok(s.cacheRead)}</div></div>
+              <div class="stat-item"><div class="k">未缓存输入</div><div class="v">${fmtTok(s.uncachedInput)}</div></div>
+              <div class="stat-item"><div class="k">输出 Tokens</div><div class="v">${fmtTok(s.output)}</div></div>
+              <div class="stat-item"><div class="k">缓存写入</div><div class="v">${fmtTok(s.cacheWrite)}</div></div>
+              <div class="stat-item"><div class="k">缓存节省金额</div><div class="v good">${fmtUsd(s.cacheSavingsUsd)} / ${fmtCny(s.cacheSavingsCny)}</div></div>
+            </div>
+          </div>
+          <div class="chart-panel">${renderDailyChart(report)}</div>
+        </div>
+      `;
+    }
+
+    function renderBreakdownView(report) {
+      let tableHtml = '';
+      if (state.subTab === 'agents') {
+        tableHtml = `
+          <table>
+            <thead>
+              <tr>
+                <th>智能体</th><th>状态</th><th>会话</th><th>轮次</th>
+                <th>总 Tokens</th><th>缓存命中</th><th>未缓存</th><th>输出</th>
+                <th>命中率</th><th>美元 ($)</th><th>人民币 (¥)</th><th>缓存节省</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${report.agents.map((a) => `
+                <tr>
+                  <td><span class="dot" style="display:inline-block;margin-right:6px;background:${a.color}"></span>${a.name}</td>
+                  <td><span class="tag ${a.detected ? (a.tokenTrackingNote ? 'warn' : 'ok') : ''}">${a.detected ? (a.tokenTrackingNote ? '无本地Token' : '已采集') : '未安装'}</span></td>
+                  <td>${a.sessions}</td>
+                  <td>${a.turns}</td>
+                  <td><strong>${fmtTok(a.processedTokens)}</strong></td>
+                  <td>${fmtTok(a.cacheRead)}</td>
+                  <td>${fmtTok(a.uncachedInput)}</td>
+                  <td>${fmtTok(a.output)}</td>
+                  <td>${a.cacheHitRate.toFixed(1)}%</td>
+                  <td>${fmtUsd(a.costUsd)}</td>
+                  <td class="kpi-cny">${fmtCny(a.costCny)}</td>
+                  <td style="color:var(--success)">${fmtUsd(a.cacheSavingsUsd)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      } else if (state.subTab === 'models') {
+        tableHtml = `
+          <table>
+            <thead>
+              <tr>
+                <th>模型</th><th>智能体</th><th>轮次</th><th>总 Tokens</th>
+                <th>缓存命中</th><th>未缓存</th><th>输出</th><th>命中率</th><th>美元 ($)</th><th>人民币 (¥)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${report.models.map((m) => `
+                <tr>
+                  <td>${m.model}</td>
+                  <td>${m.agentName}</td>
+                  <td>${m.turns}</td>
+                  <td><strong>${fmtTok(m.processedTokens)}</strong></td>
+                  <td>${fmtTok(m.cacheRead)}</td>
+                  <td>${fmtTok(m.uncachedInput)}</td>
+                  <td>${fmtTok(m.output)}</td>
+                  <td>${m.cacheHitRate.toFixed(1)}%</td>
+                  <td>${fmtUsd(m.costUsd)}</td>
+                  <td class="kpi-cny">${fmtCny(m.costCny)}</td>
+                </tr>
+              `).join('') || '<tr><td colspan="10" style="text-align:center;color:var(--muted)">暂无模型数据</td></tr>'}
+            </tbody>
+          </table>
+        `;
+      } else {
+        const revDaily = [...report.daily].reverse().filter((d) => d.totalTokens > 0 || report.daily.length <= 31);
+        tableHtml = `
+          <table>
+            <thead>
+              <tr>
+                <th>日期</th><th>轮次</th><th>总 Tokens</th><th>命中率</th><th>美元 ($)</th><th>人民币 (¥)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${revDaily.map((d) => `
+                <tr>
+                  <td>${d.date}</td>
+                  <td>${d.turns}</td>
+                  <td><strong>${fmtTok(d.totalTokens)}</strong></td>
+                  <td>${d.cacheHitRate.toFixed(1)}%</td>
+                  <td>${fmtUsd(d.totalCostUsd)}</td>
+                  <td class="kpi-cny">${fmtCny(d.totalCostCny)}</td>
+                </tr>
+              `).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--muted)">暂无按日记录</td></tr>'}
+            </tbody>
+          </table>
+        `;
+      }
+
+      const cursorNote = report.agents.find((a) => a.id === 'cursor' && a.tokenTrackingNote)?.tokenTrackingNote;
+
+      return `
+        <div class="card">
+          <div class="toolbar" style="margin-bottom:10px">
+            <div class="seg" id="subTabSeg">
+              <button data-sub="agents" class="${state.subTab === 'agents' ? 'active' : ''}">按智能体 (${report.agents.length})</button>
+              <button data-sub="models" class="${state.subTab === 'models' ? 'active' : ''}">按模型 (${report.models.length})</button>
+              <button data-sub="daily" class="${state.subTab === 'daily' ? 'active' : ''}">逐日账单 (${report.daily.length})</button>
+            </div>
+            <span style="font-size:11.5px;color:var(--muted)">汇率: 1 USD = ${report.usdToCny} CNY · 优先采用日志原生计费，其余按公开 API 挂牌价折算</span>
+          </div>
+          <div class="table-wrap">${tableHtml}</div>
+          ${cursorNote ? `<div class="note-box">说明：${cursorNote}。其余 Claude Code / Codex / Antigravity / Grok / Devin / Qoder CN / Pi / OpenCode / OMP 均基于本机真实会话日志精确采集。</div>` : ''}
+        </div>
+      `;
+    }
+
+    function render(report) {
+      state.report = report;
+      const s = report.summary;
+      $('heroUpdated').textContent = `更新时间 ${new Date(report.scannedAtMs).toLocaleString()} · 区间：${rangeLabel(report.range)}`;
+      $('heroTokens').textContent = `${fmtTok(s.processedTokens)} tokens`;
+      $('heroCost').textContent = `${fmtUsd(s.costUsd)} / ${fmtCny(s.costCny)} est.`;
+      $('heroScope').textContent = state.selectedAgents.length
+        ? `已筛选 ${state.selectedAgents.length} 个智能体`
+        : `本机已采集 ${report.agents.filter((a) => a.detected).length} 个智能体`;
+
+      // 同步显示实时/缓存/手动汇率
+      if (document.activeElement !== $('fxInput')) {
+        $('fxInput').value = Number(report.usdToCny).toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
+      }
+      const fx = report.fx || { source: 'fallback', date: '', provider: 'default' };
+      const tag = $('fxTag');
+      if (fx.source === 'manual') {
+        tag.textContent = '手动·还原';
+        tag.className = 'fx-tag manual';
+        tag.title = '当前为手动覆盖汇率，点击恢复今日实时汇率';
+      } else if (fx.source === 'live' || fx.source === 'cache') {
+        tag.textContent = '实时';
+        tag.className = 'fx-tag';
+        tag.title = `每日自动实时汇率 (${fx.provider} · ${fx.date}${fx.source === 'cache' ? ' 今日已缓存' : ' 刚刚更新'})`;
+      } else {
+        tag.textContent = '兜底';
+        tag.className = 'fx-tag manual';
+        tag.title = `联网获取失败，当前使用回退汇率 (${fx.provider})`;
+      }
+
+      renderAgentBar(report);
+
+      if (state.view === 'usage') {
+        $('root').innerHTML = renderUsageView(report);
+        bindChartHover(report);
+      } else {
+        $('root').innerHTML = renderBreakdownView(report);
+        $('subTabSeg')?.querySelectorAll('button').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.subTab = btn.getAttribute('data-sub');
+            render(report);
+          });
+        });
+      }
+    }
+
+    async function loadReport(forceRefresh) {
+      if (!window.orca?.plugin) return;
+      state.loading = true;
+      $('refreshBtn').textContent = '扫描中...';
+      try {
+        const input = {
+          range: state.range,
+          agents: state.selectedAgents,
+          usdToCny: state.manualUsdToCny,
+        };
+        const report = forceRefresh
+          ? await window.orca.plugin.request('usage.refresh', input, { timeoutMs: 30000 })
+          : await window.orca.plugin.request('usage.report', input, { timeoutMs: 30000 });
+        render(report);
+      } catch (err) {
+        $('root').innerHTML = `<div class="empty" style="color:var(--danger)">采集失败：${String(err)}</div>`;
+      } finally {
+        state.loading = false;
+        $('refreshBtn').textContent = '↻ 刷新';
+      }
+    }
+
+    // 绑定顶部切换事件
+    $('viewSeg').querySelectorAll('button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        $('viewSeg').querySelectorAll('button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.view = btn.getAttribute('data-view');
+        if (state.report) render(state.report);
+      });
+    });
+
+    $('rangeSeg').querySelectorAll('button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        $('rangeSeg').querySelectorAll('button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.range = btn.getAttribute('data-range');
+        void loadReport(false);
+      });
+    });
+
+    $('metricSeg').querySelectorAll('button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        $('metricSeg').querySelectorAll('button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.metric = btn.getAttribute('data-metric');
+        if (state.report) render(state.report);
+      });
+    });
+
+    $('fxInput').addEventListener('change', () => {
+      const v = Number($('fxInput').value);
+      if (Number.isFinite(v) && v >= 1 && v <= 20) {
+        state.manualUsdToCny = v;
+        void loadReport(false);
+      }
+    });
+
+    $('fxTag').addEventListener('click', () => {
+      state.manualUsdToCny = null;
+      void loadReport(true);
+    });
+
+    $('refreshBtn').addEventListener('click', () => void loadReport(true));
+
+    // 响应 Orca 主题与 worker 推送
+    if (window.orca) {
+      window.orca.on('theme', (t) => {
+        if (t?.colorScheme === 'light') {
+          document.documentElement.classList.remove('dark');
+          document.documentElement.classList.add('light');
+        } else {
+          document.documentElement.classList.remove('light');
+          document.documentElement.classList.add('dark');
+        }
+      });
+      window.orca.plugin.on('usage.updated', (report) => {
+        if (report && report.range === state.range) {
+          render(report);
+        }
+      });
+      void loadReport(false);
+    }
+  </script>
+</body>
+</html>

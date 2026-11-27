@@ -1,0 +1,21 @@
+{
+  "command": "node",
+  "args": ["server.mjs"],
+  "restart_policy": "always",
+  "display_name": "AGY 缓存监控",
+  "description": "实时查看 Antigravity 每轮输入/输出 Token、上下文长度、KV-Cache 命中率趋势与掉缓存告警（纯本地只读）。",
+  "has_web_ui": true,
+  "agent_permissions": {
+    "allows_user_interactions": false
+  },
+  "ui_config": {
+    "display_name": "AGY 缓存监控",
+    "views": [
+      {
+        "path": "/",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+        "title": "AGY 缓存监控"
+      }
+    ]
+  }
+}

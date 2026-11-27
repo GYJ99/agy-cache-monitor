@@ -1,0 +1,50 @@
+{
+  "manifestVersion": 2,
+  "id": "agy-cache-monitor",
+  "name": "AGY Cache Monitor",
+  "version": "0.3.0",
+  "description": "纯本地只读监控 Antigravity、Codex、Claude Code、Grok、Devin、Qoder CN、Pi、OpenCode、OMP 每轮输入/输出、生成速度(t/s)、上下文长度与 KV-Cache 命中率，自动跟随 Orca 当前会话窗口。",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "agy-cache-monitor",
+        "title": "AI 缓存监控",
+        "icon": "gauge",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "commands": [
+      {
+        "id": "agy-cache-monitor.refresh",
+        "title": "刷新多智能体缓存与速度监控"
+      }
+    ],
+    "events": [
+      {
+        "on": "workspace.changed"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "agy-cache-status",
+        "text": "缓存监控中...",
+        "icon": "gauge",
+        "tone": "neutral",
+        "tooltip": "多智能体实时上下文、速度与缓存命中率（点击立即刷新）",
+        "command": "agy-cache-monitor.refresh"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "manifestVersion": 2,
+  "id": "agent-usage-insights",
+  "name": "Agent Usage Insights",
+  "version": "0.3.0",
+  "description": "纯本地只读监控 Claude、Codex、Antigravity、Grok、Devin、Qoder CN、Pi、OpenCode、Cursor、OMP 的今日/7天/30天/全部 Token 消耗、缓存命中率及美元/人民币折合花费。",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "agent-usage-insights",
+        "title": "Agent Usage Insights",
+        "icon": "bar-chart-3",
+        "entry": "src/panel.html",
+        "ui": "html"
+      }
+    ],
+    "commands": [
+      {
+        "id": "agent-usage-insights.refresh",
+        "title": "刷新全智能体 Token 与花费统计"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "usage-today",
+        "text": "今日用量扫描中...",
+        "icon": "bar-chart-3",
+        "tone": "accent",
+        "tooltip": "今日全编程智能体 Token 消耗与折合美元/人民币花费（点击刷新）",
+        "command": "agent-usage-insights.refresh"
+      }
+    ]
+  },
+  "capabilities": []
+}
